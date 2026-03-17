@@ -1,0 +1,21 @@
+{
+  "name": "Standard Auth API",
+  "api_id": "standard-auth-api",
+  "org_id": "default",
+  "use_keyless": false,
+  "use_standard_auth": true,
+  "version_data": {
+    "not_versioned": true,
+    "versions": {
+      "Default": {
+        "name": "Default"
+      }
+    }
+  },
+  "proxy": {
+    "listen_path": "/standard-auth-api/",
+    "target_url": "http://httpbin.org/",
+    "strip_listen_path": true
+  },
+  "active": true
+}

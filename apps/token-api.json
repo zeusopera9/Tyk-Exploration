@@ -1,0 +1,38 @@
+{
+  "name": "Token Provider Mock API",
+  "api_id": "token-api",
+  "org_id": "default",
+  "use_keyless": true,
+  "version_data": {
+    "not_versioned": true,
+    "versions": {
+      "Default": {
+        "name": "Default",
+        "use_extended_paths": true,
+        "extended_paths": {
+          "ignored": [
+            {
+              "path": "/token",
+              "method_actions": {
+                "POST": {
+                  "action": "reply",
+                  "code": 200,
+                  "data": "{\"access_token\": \"super-secret-upstream-token-123\", \"expires_in\": 3600}",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "proxy": {
+    "listen_path": "/auth/",
+    "target_url": "http://httpbin.org/",
+    "strip_listen_path": true
+  },
+  "active": true
+}

@@ -1,0 +1,34 @@
+{
+  "name": "Main Service API",
+  "api_id": "main-api",
+  "org_id": "default",
+  "use_keyless": false,
+  "enable_jwt": true,
+  "jwt_signing_method": "hmac",
+  "jwt_source": "YS1zdHJpbmctc2VjcmV0LWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=",
+  "jwt_identity_base_field": "sub",
+  "jwt_default_policies": ["default"],
+  "custom_middleware": {
+    "post_key_auth": [
+      {
+        "name": "FetchUpstreamToken",
+        "path": "/opt/tyk-gateway/middleware/plugin.so"
+      }
+    ],
+    "driver": "goplugin"
+  },
+  "version_data": {
+    "not_versioned": true,
+    "versions": {
+      "Default": {
+        "name": "Default"
+      }
+    }
+  },
+  "proxy": {
+    "listen_path": "/main/",
+    "target_url": "http://httpbin.org/",
+    "strip_listen_path": true
+  },
+  "active": true
+}

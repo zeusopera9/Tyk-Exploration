@@ -1,0 +1,24 @@
+{
+  "default": {
+    "rate": 2,
+    "per": 5,
+    "throttle_interval": 2,
+    "throttle_retry_limit": 3,
+    "quota_max": 3000,
+    "quota_renewal_rate": 3600,
+    "access_rights": {
+      "jwt-api": {
+        "api_id": "jwt-api",
+        "api_name": "JWT API",
+        "versions": ["Default"]
+      },
+      "main-api": {
+        "api_id": "main-api",
+        "api_name": "Main Service API",
+        "versions": ["Default"]
+      }
+    },
+    "org_id": "default",
+    "active": true
+  }
+}

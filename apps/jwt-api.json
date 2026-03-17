@@ -1,0 +1,41 @@
+{
+  "name": "JWT API",
+  "api_id": "jwt-api",
+  "org_id": "default",
+  "use_keyless": false,
+  "enable_jwt": true,
+  "jwt_signing_method": "hmac",
+  "jwt_source": "YS1zdHJpbmctc2VjcmV0LWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=",
+  "jwt_identity_base_field": "sub",
+  "jwt_default_policies": ["default"],
+  "enable_context_vars": true,
+  "version_data": {
+    "not_versioned": true,
+    "versions": {
+      "Default": {
+        "name": "Default",
+        "use_extended_paths": true,
+        "global_headers": {
+          "X-User-Id": "$tyk_context.jwt_claims_sub",
+          "X-User-Name": "$tyk_context.jwt_claims_name"
+        },
+        "extended_paths": {
+          "url_rewrites": [
+            {
+              "path": "/users/{id}",
+              "method": "GET",
+              "match_pattern": "/users/(.*)",
+              "rewrite_to": "anything/profile?id=$1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "proxy": {
+    "listen_path": "/jwt-api/",
+    "target_url": "http://httpbin.org/",
+    "strip_listen_path": true
+  },
+  "active": true
+}
