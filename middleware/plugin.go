@@ -6,76 +6,102 @@ import (
 	"fmt"
 	"io/ioutil"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 )
 
-// FetchUpstreamToken is the hook function Tyk will call after validating the JWT
+// Global variables to hold our cached token and expiration in gateway memory
+var (
+	cachedToken string
+	tokenExpiry time.Time
+	cacheMutex  sync.RWMutex
+)
+
+// FetchUpstreamToken is the hook function Tyk will call
 func FetchUpstreamToken(rw http.ResponseWriter, r *http.Request) {
-	// 1. Generate UUID4 for the CorrelationId
+	// ==========================================
+	// 1. CACHE READ: Check if we already have a valid token
+	// ==========================================
+	cacheMutex.RLock() // Lock for safe reading across concurrent requests
+	if cachedToken != "" && time.Now().Before(tokenExpiry) {
+		validToken := cachedToken
+		cacheMutex.RUnlock()
+
+		fmt.Println("\n=== ⚡ CACHE HIT: SKIPPING HTTP CALL ===")
+		
+		// Generate a fresh CorrelationID for this specific client request
+		correlationID := uuid.New().String()
+		
+		r.Header.Set("Authorization", "Bearer "+validToken)
+		r.Header.Set("X-Correlation-Id", correlationID)
+		return
+	}
+	cacheMutex.RUnlock()
+
+	// ==========================================
+	// 2. CACHE MISS: We must fetch a new token
+	// ==========================================
+	fmt.Println("\n=== 🐢 CACHE MISS: FETCHING NEW TOKEN ===")
 	correlationID := uuid.New().String()
 
-	// 2. Build the specific JSON body your Auth Provider requires
 	requestBody, _ := json.Marshal(map[string]string{
 		"client_id":     "your-client-id-here",
 		"client_secret": "your-client-secret-here",
 		"grant_type":    "client_credentials",
-		"operational_country":       "your-country-code-here", 
+		"country":       "your-country-code-here",
 	})
 
-	// ==========================================
-	// 🛑 PROOF GENERATOR FOR YOUR CLAIM 🛑
-	// ==========================================
-	// 1. Print the exact outbound payload to the Tyk Docker Logs
-	fmt.Println("\n=== 🚀 OUTBOUND TOKEN REQUEST (TO TOKEN PROVIDER API) INTERCEPTED ===")
-	fmt.Println("DESTINATION : POST http://localhost:8080/auth/token")
-	fmt.Printf("HEADERS     : Content-Type: application/json, CorrelationId: %s, language: en, key: your-static-key-value, host: your-fixed-host-string\n", correlationID)
-	fmt.Printf("PAYLOAD     : %s\n", string(requestBody))
-	fmt.Println("=============================================\n")
-
-	// 2. Inject the payload into the final request so httpbin echoes it to your terminal!
-	r.Header.Set("X-Proof-Auth-Payload", string(requestBody))
-	// ==========================================
-
-	// 3. Construct the outbound HTTP POST request to our dummy Token Provider
-	// Note: Because this runs inside Tyk's Docker container, it can call its own localhost
 	req, err := http.NewRequest("POST", "http://localhost:8080/auth/token", bytes.NewBuffer(requestBody))
 	if err != nil {
 		rw.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	// 4. Inject your strictly required upstream headers
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("CorrelationId", correlationID)
 	req.Header.Set("language", "en")
 	req.Header.Set("key", "your-static-key-value")
 	req.Header.Set("host", "your-fixed-host-string")
 
-	// 5. Fire the request
-	client := &http.Client{}
+	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
-		// If upstream auth fails, immediately reject the client's request with a 401
 		rw.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 	defer resp.Body.Close()
 
-	// 6. Extract the upstream token from the response payload
 	bodyBytes, _ := ioutil.ReadAll(resp.Body)
 	var tokenResponse map[string]interface{}
 	json.Unmarshal(bodyBytes, &tokenResponse)
-	
+
 	upstreamToken := fmt.Sprintf("%v", tokenResponse["access_token"])
 
-	// 7. THE MUTATION: Overwrite the original client request headers!
-	// We replace the Client's JWT with the new Upstream Token
-	r.Header.Set("Authorization", "Bearer " + upstreamToken)
-	
-	// Let's also pass the CorrelationId to your backend so you can log it
+	// Safely parse the 'expires_in' number from the JSON (Go parses JSON numbers as float64)
+	expiresInFloat, ok := tokenResponse["expires_in"].(float64)
+	var expiresInSeconds int
+	if ok {
+		expiresInSeconds = int(expiresInFloat)
+	} else {
+		expiresInSeconds = 3600 // Fallback if missing
+	}
+
+	// ==========================================
+	// 3. CACHE WRITE: Save the new token to memory
+	// ==========================================
+	cacheMutex.Lock() // Lock for writing
+	cachedToken = upstreamToken
+	// Subtract a 5-second buffer so we don't accidentally serve a token expiring in the next millisecond
+	tokenExpiry = time.Now().Add(time.Duration(expiresInSeconds-5) * time.Second)
+	cacheMutex.Unlock()
+
+	// ==========================================
+	// 4. MUTATE ORIGINAL REQUEST
+	// ==========================================
+	r.Header.Set("Authorization", "Bearer "+upstreamToken)
 	r.Header.Set("X-Correlation-Id", correlationID)
 }
 
-// Tyk requires an empty main function for plugins
 func main() {}
