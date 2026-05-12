@@ -13,6 +13,10 @@
       {
         "name": "FetchUpstreamToken",
         "path": "/opt/tyk-gateway/middleware/plugin.so"
+      },
+      {
+        "name": "DynamicRouter",
+        "path": "/opt/tyk-gateway/middleware/plugin.so"
       }
     ],
     "driver": "goplugin"

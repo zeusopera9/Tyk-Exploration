@@ -104,4 +104,44 @@ func FetchUpstreamToken(rw http.ResponseWriter, r *http.Request) {
 	r.Header.Set("X-Correlation-Id", correlationID)
 }
 
+// DynamicRouter intercepts the request, inspects headers/body, and alters the destination
+func DynamicRouter(rw http.ResponseWriter, r *http.Request) {
+	
+	// 1. Extract our specific routing header
+	routeKey := r.Header.Get("X-Route-Key")
+
+	// 2. Safely read the JSON body
+	bodyBytes, err := ioutil.ReadAll(r.Body)
+	if err != nil {
+		rw.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	// CRITICAL: Restore the body stream so our downstream backend still receives the payload!
+	r.Body = ioutil.NopCloser(bytes.NewBuffer(bodyBytes))
+
+	// Parse the JSON payload
+	var payload map[string]interface{}
+	json.Unmarshal(bodyBytes, &payload)
+
+	// Extract a specific value from the body (e.g., checking a "tenant_type" field)
+	tenantType, _ := payload["tenant_type"].(string)
+
+	// 3. Execute your Dynamic Routing Logic
+	if routeKey == "premium-client" && tenantType == "enterprise" {
+		fmt.Println("\n=== 🔀 REROUTING TO ENTERPRISE MICROSERVICE ===")
+		
+		// We use /anything/ so httpbin accepts the fake route and echoes it back!
+		r.URL.Path = "/anything/enterprise-backend-processor"
+		
+	} else if routeKey == "beta-client" {
+		fmt.Println("\n=== 🔀 REROUTING TO BETA MICROSERVICE ===")
+		
+		r.URL.Path = "/anything/beta-backend-processor"
+		
+	} else {
+		fmt.Println("\n=== ➡️ PROCEEDING TO DEFAULT UPSTREAM ===")
+	}
+}
+
 func main() {}
