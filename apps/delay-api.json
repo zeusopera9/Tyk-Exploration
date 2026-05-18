@@ -1,0 +1,20 @@
+{
+  "name": "Delay Test API",
+  "api_id": "delay-api",
+  "org_id": "default",
+  "use_keyless": true,
+  "version_data": {
+    "not_versioned": true,
+    "versions": {
+      "Default": {
+        "name": "Default"
+      }
+    }
+  },
+  "proxy": {
+    "listen_path": "/timeout-test/",
+    "target_url": "http://mock-backend:8085/delay/",
+    "strip_listen_path": true
+  },
+  "active": true
+}

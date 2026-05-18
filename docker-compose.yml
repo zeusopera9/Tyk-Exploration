@@ -24,6 +24,30 @@ services:
     networks:
       - tyk-network
 
+  mock-backend:
+    image: python:3.10-slim
+    container_name: mock-backend
+    command: |
+      python3 -c "
+      from http.server import BaseHTTPRequestHandler, HTTPServer
+      import time
+      class DelayHandler(BaseHTTPRequestHandler):
+          def do_GET(self):
+              delay = int(self.path.split('/')[-1]) if 'delay' in self.path else 0
+              print(f'🕒 Received request. Delaying for {delay} seconds...')
+              time.sleep(delay)
+              self.send_response(200)
+              self.send_header('Content-Type', 'application/json')
+              self.end_headers()
+              self.wfile.write(b'{\"status\":\"Success\",\"message\":\"Upstream responded after delay!\"}')
+      print('🚀 Local mock backend running on port 8085...')
+      HTTPServer(('', 8085), DelayHandler).serve_forever()
+      "
+    ports:
+      - "8085:8085"
+    networks:
+      - tyk-network
+
 networks:
   tyk-network:
     driver: bridge
